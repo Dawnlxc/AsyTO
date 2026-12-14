@@ -1,16 +1,25 @@
 # *AsyTO*: Asymmetric Temporal Operator for Parameter-Efficient Multivariate Time Series Forecasting
 
+<p align="left">
+  <img src="https://img.shields.io/badge/AAAI%202027-Paper-0A7BBB.svg" alt="AAAI 2027">
+  <a href="#license"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg" alt="Apache 2.0 License"></a>
+</p>
+
 Official PyTorch implementation of the AAAI 2027 paper *AsyTO: Asymmetric Temporal Operator for Parameter-Efficient Multivariate Time Series Forecasting*.
 
-Xiachong Lin, Du Yin, Hao Xue, Wen Hu, Imran Razzak, Arian Prabowo, Matthew Amos, Flora D. Salim
+## Introduction
 
-![Overview of AsyTO](figures/overview.png)
+Multivariate time-series forecasting faces a structural dilemma: sharing one temporal predictor across variables is parameter-efficient but forces heterogeneous variables through an identical history-to-future map, whereas learning an independent dense linear map for each variable restores flexibility at a cost that grows with the product of variable count, context length, and horizon.
 
-AsyTO splits each series into a periodic part and a residual, and forecasts them separately.
+AsyTO, an *Asymmetric Temporal Operator*, uses a low-rank factorization to map each variable's historical residuals to its future residuals. A low-rank periodic prototype captures the recurring component of each series, and the operator forecasts the residual. AsyTO learns two sets of temporal factors, one to extract patterns from historical residuals and the other to generate future residual trajectories. Both sets are shared across variables. Each variable learns how strongly to respond to each pair of shared temporal factors. This gives each variable its own forecasting map.
 
-- **Low-rank periodic prototype.** $\mathcal{Q} = \mathbf{U}\mathbf{V}^\top$ stores one cycle per variable as a combination of shared patterns. It is subtracted from the history and added back to the forecast.
-- **Asymmetric temporal operator.** $\mathcal{W}_c = \Phi \mathrm{diag}(G_c) \Psi^\top$ maps the past residual of variable $c$ to its future residual. $\Psi$ reads the history and $\Phi$ generates the forecast. They are learned separately and shared across variables, and $G_c$ gives each variable its own map.
-- **Cycle-separable temporal factorization (CeST).** $\Psi$ and $\Phi$ are factorized into across-cycle and within-cycle patterns, so long windows need few parameters.
+<p align="center">
+  <img src="figures/overview.png" alt="Overview of AsyTO" width="100%">
+</p>
+
+- **Low-rank periodic prototype.** A low-rank prototype estimates the periodic component at the observed and forecast phases.
+- **Asymmetric temporal operator.** A low-rank residual operator maps historical residuals to future residuals with separate history and future factors shared across variables. Each variable's coordinates in the periodic prototype determine how it combines the factor pairs.
+- **Cycle-separable temporal factorization (CeST).** For long windows, each temporal mode is factorized by cycle and within-cycle position. Sharing within-cycle patterns reduces the parameter count while allowing their amplitudes to vary across cycles.
 
 ## Quick Start
 
@@ -26,6 +35,8 @@ The experiments used Python 3.11, PyTorch 2.4.1 with CUDA 12.1, and one NVIDIA H
 
 Download the preprocessed datasets linked in the [iTransformer](https://github.com/thuml/iTransformer) repository and place these files under `./dataset/`:
 
+<div align="center">
+
 | File                            | Variables | Time steps | Period |
 | ------------------------------- | --------- | ---------- | ------ |
 | `ETT-small/ETTh1.csv`         | 7         | 17,420     | 24     |
@@ -39,6 +50,8 @@ Download the preprocessed datasets linked in the [iTransformer](https://github.c
 | `PEMS/PEMS04.npz`             | 307       | 16,992     | 288    |
 | `PEMS/PEMS07.npz`             | 883       | 28,224     | 288    |
 | `PEMS/PEMS08.npz`             | 170       | 17,856     | 288    |
+
+</div>
 
 ### Train and Evaluate
 
@@ -57,6 +70,26 @@ Options added after the script name override its settings. Use a new `--model_id
 ```bash
 bash scripts/AsyTO/ETTh1.sh --model_id rank4 --cycle_rank 4
 ```
+
+### Key Arguments
+
+<div align="center">
+
+| Option                        | Meaning                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `--seq_len`, `--pred_len` | look-back length $L$ and horizon $H$                                                    |
+| `--cycle`                   | period $P$                                                                                |
+| `--cycle_rank`              | prototype rank $R_p$, at most $\min(P, C)$                                              |
+| `--mode_rank`               | number of residual modes $R_m$                                                            |
+| `--cest_rank`               | CeST rank $R_k$                                                                           |
+| `--history_basis`           | form of $\Psi$: `cest`, `cosine` for look-backs shorter than one period, or `dense` |
+| `--dct_dim`                 | number of cosine basis functions $J$                                                      |
+| `--recent_len`              | length $M$ of the recent-window correction                                                |
+| `--use_revin`               | normalize each input window and restore its scale after forecasting                         |
+
+</div>
+
+Run `python run.py --help` for the full list.
 
 ## Repository Structure
 
@@ -85,40 +118,11 @@ AsyTO/
 
 ## Results
 
-Test MSE / MAE of AsyTO, averaged over three seeds. The look-back length is 720 for the first table and 96 for PEMS.
+Across 11 datasets, AsyTO achieves the lowest MSE among lightweight models in 27 of 44 dataset-horizon settings. AsyTO also lies on the Pareto frontier when comparing forecast error and computational cost. The figure below shows test MSE versus multiply-accumulate operations (MACs) per forecast at $L=720$ and $H=96$. Bubble area indicates parameter count, and dashed lines mark the Pareto frontier.
 
-| Dataset     | H = 96        | H = 192       | H = 336       | H = 720       |
-| ----------- | ------------- | ------------- | ------------- | ------------- |
-| ETTh1       | 0.358 / 0.396 | 0.394 / 0.417 | 0.424 / 0.434 | 0.453 / 0.467 |
-| ETTh2       | 0.275 / 0.337 | 0.338 / 0.378 | 0.369 / 0.407 | 0.408 / 0.445 |
-| ETTm1       | 0.288 / 0.342 | 0.323 / 0.364 | 0.353 / 0.383 | 0.405 / 0.412 |
-| ETTm2       | 0.160 / 0.251 | 0.214 / 0.289 | 0.268 / 0.327 | 0.354 / 0.384 |
-| Weather     | 0.143 / 0.195 | 0.187 / 0.238 | 0.238 / 0.279 | 0.315 / 0.334 |
-| Electricity | 0.127 / 0.223 | 0.143 / 0.238 | 0.159 / 0.255 | 0.196 / 0.287 |
-| Traffic     | 0.373 / 0.266 | 0.390 / 0.274 | 0.405 / 0.281 | 0.439 / 0.300 |
-
-| Dataset | H = 12        | H = 24        | H = 48        | H = 96        |
-| ------- | ------------- | ------------- | ------------- | ------------- |
-| PEMS03  | 0.061 / 0.164 | 0.077 / 0.183 | 0.108 / 0.212 | 0.147 / 0.240 |
-| PEMS04  | 0.068 / 0.169 | 0.080 / 0.184 | 0.099 / 0.205 | 0.123 / 0.227 |
-| PEMS07  | 0.056 / 0.149 | 0.075 / 0.169 | 0.124 / 0.196 | 0.169 / 0.223 |
-| PEMS08  | 0.074 / 0.172 | 0.095 / 0.193 | 0.129 / 0.219 | 0.171 / 0.249 |
-
-## Key Arguments
-
-| Option                        | Meaning                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `--seq_len`, `--pred_len` | look-back length $L$ and horizon $H$                                                    |
-| `--cycle`                   | period $P$                                                                                |
-| `--cycle_rank`              | prototype rank $R_p$, at most $\min(P, C)$                                              |
-| `--mode_rank`               | number of residual modes $R_m$                                                            |
-| `--cest_rank`               | CeST rank $R_k$                                                                           |
-| `--history_basis`           | form of $\Psi$: `cest`, `cosine` for look-backs shorter than one period, or `dense` |
-| `--dct_dim`                 | number of cosine basis functions $J$                                                      |
-| `--recent_len`              | length $M$ of the recent-window correction                                                |
-| `--use_revin`               | normalize each input window and restore its scale after forecasting                         |
-
-Run `python run.py --help` for the full list.
+<p align="center">
+  <img src="figures/efficiency.png" alt="Forecast error versus computational cost" width="100%">
+</p>
 
 ## Citation
 
