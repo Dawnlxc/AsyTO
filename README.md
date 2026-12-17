@@ -91,6 +91,16 @@ bash scripts/AsyTO/ETTh1.sh --model_id rank4 --cycle_rank 4
 
 Run `python run.py --help` for the full list.
 
+### Baselines
+
+The 12 baselines of the main results are included and run in the same pipeline as AsyTO, with the same data splits and validation-based checkpoint selection:
+
+```bash
+bash scripts/baselines/CycleNet/ETTh1.sh
+```
+
+There is one script per baseline and dataset in `scripts/baselines/<model>/`, with the settings used for the reported results. Available models are CycleNet, TQNet, SparseTSF, MixLinear, PhaseFormer, FITS, DLinear, FreqCycle, FilterNet, PatchTST, iTransformer and FreTS. Results are written to `results/<model>_<dataset>_sl<L>_pl<H>_seed<seed>/metrics_summary.csv`.
+
 ## Repository Structure
 
 ```
@@ -101,7 +111,8 @@ AsyTO/
 ├── models/
 │   ├── AsyTO.py               periodic prototype, asymmetric temporal operator and CeST
 │   ├── Ablation.py            shared and per-variable prototypes, per-variable dense operator
-│   └── OperatorControl.py     asymmetric, symmetric and shift-invariant residual operators
+│   ├── OperatorControl.py     asymmetric, symmetric and shift-invariant residual operators
+│   └── baselines/             baseline models
 ├── data_provider/
 │   ├── data_factory.py        data loaders for each split
 │   └── data_loader.py         ETT, custom CSV and PEMS datasets with cycle indices
@@ -111,7 +122,8 @@ AsyTO/
 │   ├── AsyTO/<dataset>.sh     AsyTO on one dataset, four horizons and three seeds
 │   ├── ablation.sh            component ablations
 │   ├── operator_control.sh    operator controls
-│   └── OperatorControl/<dataset>.sh
+│   ├── OperatorControl/<dataset>.sh
+│   └── baselines/<model>/<dataset>.sh
 ├── figures/
 └── dataset/                   downloaded data, not included
 ```
@@ -139,8 +151,8 @@ Across 11 datasets, AsyTO achieves the lowest MSE among lightweight models in 27
 
 This research is funded by the NSW Government through CSIRO’s NSW Digital Infrastructure Energy Flexibility (DIEF) project as part of the Net Zero Plan Stage 1: 2020-2030, and by the Reliable Affordable Clean Energy for 2030 (RACE for 2030) Cooperative Research Centre.
 
-We extend our appreciation to [CycleNet](https://github.com/ACAT-SCUT/CycleNet), [TQNet](https://github.com/ACAT-SCUT/TQNet), [Time-Series-Library](https://github.com/thuml/Time-Series-Library) and the official repositories of the baselines, [SparseTSF](https://github.com/lss-1138/SparseTSF), [MixLinear](https://github.com/aitianma/MixLinear), [PhaseFormer](https://github.com/neumyor/PhaseFormer_TSL), [FITS](https://github.com/VEWOXIC/FITS), [DLinear](https://github.com/cure-lab/LTSF-Linear), [FreqCycle](https://github.com/boya-zhang-ai/FreqCycle), [FilterNet](https://github.com/aikunyi/FilterNet), [PatchTST](https://github.com/yuqinie98/PatchTST), [iTransformer](https://github.com/thuml/iTransformer) and [FreTS](https://github.com/aikunyi/FreTS), for providing valuable code bases and datasets.
+We extend our appreciation to [CycleNet](https://github.com/ACAT-SCUT/CycleNet), [TQNet](https://github.com/ACAT-SCUT/TQNet), [Time-Series-Library](https://github.com/thuml/Time-Series-Library) and the official repositories of the baselines, [SparseTSF](https://github.com/lss-1138/SparseTSF), [MixLinear](https://github.com/aitianma/MixLinear), [PhaseFormer](https://github.com/neumyor/PhaseFormer_TSL), [FITS](https://github.com/VEWOXIC/FITS), [DLinear](https://github.com/cure-lab/LTSF-Linear), [FreqCycle](https://github.com/boya-zhang-ai/FreqCycle), [FilterNet](https://github.com/aikunyi/FilterNet), [PatchTST](https://github.com/yuqinie98/PatchTST), [iTransformer](https://github.com/thuml/iTransformer) and [FreTS](https://github.com/aikunyi/FreTS), for providing valuable code bases and datasets. The baseline implementations in `models/baselines/` are adapted from these repositories and remain under their original licenses.
 
 ## License
 
-This project is released under the [Apache License 2.0](LICENSE).
+This project is released under the [Apache License 2.0](LICENSE). The baseline implementations in `models/baselines/` keep the licenses of their source repositories, linked in the [Acknowledgement](#acknowledgement).

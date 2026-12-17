@@ -1,0 +1,34 @@
+#!/bin/bash
+set -e
+cd "$(dirname "$0")/../../.."
+
+for pred_len in 96 192 336 720; do
+  for seed in 2024 2025 2026; do
+    python -u run.py \
+      --model PatchTST \
+      --model_id PatchTST \
+      --random_seed $seed \
+      --data ETTh1 \
+      --root_path ./dataset/ETT-small/ \
+      --data_path ETTh1.csv \
+      --enc_in 7 \
+      --cycle 24 \
+      --seq_len 720 \
+      --pred_len $pred_len \
+      --e_layers 3 \
+      --n_heads 4 \
+      --d_model 16 \
+      --d_ff 128 \
+      --dropout 0.3 \
+      --patch_len 16 \
+      --stride 8 \
+      --affine 0 \
+      --batch_size 128 \
+      --learning_rate 0.0001 \
+      --lradj TST \
+      --pct_start 0.3 \
+      --train_epochs 30 \
+      --patience 10 \
+      "$@"
+  done
+done

@@ -10,9 +10,17 @@ from torch.optim import lr_scheduler
 
 from data_provider.data_factory import data_provider
 from models import AsyTO, OperatorControl
+from models.baselines import (CycleNet, DLinear, FilterNet, FITS, FreqCycle, FreTS, iTransformer, MixLinear,
+                              PatchTST, PhaseFormer, SparseTSF, TQNet)
 from utils.tools import EarlyStopping, adjust_learning_rate
 
-MODELS = {'AsyTO': AsyTO, 'OperatorControl': OperatorControl}
+MODELS = {
+    'AsyTO': AsyTO, 'OperatorControl': OperatorControl,
+    'CycleNet': CycleNet, 'DLinear': DLinear, 'FilterNet': FilterNet, 'FITS': FITS, 'FreqCycle': FreqCycle,
+    'FreTS': FreTS, 'iTransformer': iTransformer, 'MixLinear': MixLinear, 'PatchTST': PatchTST,
+    'PhaseFormer': PhaseFormer, 'SparseTSF': SparseTSF, 'TQNet': TQNet,
+}
+CYCLE_MODELS = {'AsyTO', 'OperatorControl', 'CycleNet', 'FreqCycle', 'TQNet'}
 
 
 class Exp_Main:
@@ -28,11 +36,14 @@ class Exp_Main:
         return data_provider(self.args, flag)
 
     def _forward(self, batch):
-        batch_x, batch_y, cycle_index = batch
+        batch_x, batch_y, cycle_index = batch[:3]
         batch_x = batch_x.float().to(self.device)
         batch_y = batch_y.float().to(self.device)
-        cycle_index = cycle_index.int().to(self.device)
-        return self.model(batch_x, cycle_index), batch_y
+        if self.args.model in CYCLE_MODELS:
+            return self.model(batch_x, cycle_index.int().to(self.device)), batch_y
+        if self.args.model == 'iTransformer':
+            return self.model(batch_x, batch[3].float().to(self.device)), batch_y
+        return self.model(batch_x), batch_y
 
     def vali(self, vali_loader, criterion):
         total, weight = 0.0, 0
@@ -57,9 +68,10 @@ class Exp_Main:
 
         early_stopping = EarlyStopping(patience=self.args.patience)
         model_optim = optim.Adam(self.model.parameters(), lr=self.args.learning_rate)
-        criterion = nn.MSELoss()
-        lr_scheduler.OneCycleLR(optimizer=model_optim, steps_per_epoch=len(train_loader), pct_start=0.3,
-                                epochs=self.args.train_epochs, max_lr=self.args.learning_rate)
+        criterion = nn.SmoothL1Loss(beta=self.args.huber_delta) if self.args.loss == 'huber' else nn.MSELoss()
+        scheduler = lr_scheduler.OneCycleLR(optimizer=model_optim, steps_per_epoch=len(train_loader),
+                                            pct_start=self.args.pct_start, epochs=self.args.train_epochs,
+                                            max_lr=self.args.learning_rate)
 
         for epoch in range(self.args.train_epochs):
             train_loss = []
@@ -72,6 +84,8 @@ class Exp_Main:
                 train_loss.append(loss.item())
                 loss.backward()
                 model_optim.step()
+                if self.args.lradj == 'TST':
+                    scheduler.step()
 
             print("Epoch: {} cost time: {}".format(epoch + 1, time.time() - epoch_time))
             vali_loss = self.vali(vali_loader, criterion)
@@ -81,7 +95,8 @@ class Exp_Main:
             if early_stopping.early_stop:
                 print("Early stopping")
                 break
-            adjust_learning_rate(model_optim, epoch + 1, self.args)
+            if self.args.lradj != 'TST':
+                adjust_learning_rate(model_optim, epoch + 1, self.args)
 
         self.model.load_state_dict(torch.load(os.path.join(path, 'checkpoint.pth'), weights_only=True))
         return self.model

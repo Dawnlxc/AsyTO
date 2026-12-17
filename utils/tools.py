@@ -6,6 +6,10 @@ def adjust_learning_rate(optimizer, epoch, args):
         lr = args.learning_rate if epoch < 3 else args.learning_rate * (0.8 ** (epoch - 3))
     elif args.lradj == 'type3slow':
         lr = args.learning_rate if epoch < 10 else args.learning_rate * (0.94 ** (epoch - 10))
+    elif args.lradj == 'fits':
+        lr = args.learning_rate * (0.95 ** (epoch - 1))
+    elif args.lradj == 'constant':
+        lr = args.learning_rate
     else:
         raise ValueError(f"unknown lradj {args.lradj!r}")
     for param_group in optimizer.param_groups:

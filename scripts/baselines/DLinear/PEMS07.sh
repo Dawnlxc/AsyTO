@@ -1,0 +1,25 @@
+#!/bin/bash
+set -e
+cd "$(dirname "$0")/../../.."
+
+for pred_len in 12 24 48 96; do
+  for seed in 2024 2025 2026; do
+    python -u run.py \
+      --model DLinear \
+      --model_id DLinear \
+      --random_seed $seed \
+      --data PEMS \
+      --root_path ./dataset/PEMS/ \
+      --data_path PEMS07.npz \
+      --enc_in 883 \
+      --cycle 288 \
+      --seq_len 96 \
+      --pred_len $pred_len \
+      --batch_size 8 \
+      --learning_rate 0.005 \
+      --lradj type3 \
+      --train_epochs 30 \
+      --patience 5 \
+      "$@"
+  done
+done

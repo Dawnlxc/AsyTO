@@ -19,6 +19,7 @@ def data_provider(args, flag):
         flag=flag,
         size=[args.seq_len, args.pred_len],
         cycle=args.cycle,
+        time_marks=args.model == 'iTransformer',
     )
     train = flag == 'train'
     print(flag, len(data_set))
